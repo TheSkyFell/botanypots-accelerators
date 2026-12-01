@@ -1,5 +1,5 @@
 name: Suggestion
-description: An idea or change for Botany Pots: Growth Accelerators
+description: "An idea or change for Botany Pots: Growth Accelerators"
 labels: [enhancement]
 body:
   - type: textarea

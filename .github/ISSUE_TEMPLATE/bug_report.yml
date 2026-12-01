@@ -1,5 +1,5 @@
 name: Bug report
-description: Something in Botany Pots: Growth Accelerators doesn't work, or crashes the game
+description: "Something in Botany Pots: Growth Accelerators doesn't work, or crashes the game"
 labels: [bug]
 body:
   - type: input
