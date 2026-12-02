@@ -16,7 +16,9 @@ class LampReachTest {
         for (int column = 0; column < 13 * 13; column++) {
             int dx = column / 13 - 6, dz = column % 13 - 6;
             int reach = LampReach.verticalReach(dx * dx + dz * dz);
-            for (int dy = reach; dy >= -reach; dy--) cells.add(dx + "," + dy + "," + dz);
+            for (int dy = reach; dy >= -reach; dy--) {
+                cells.add(dx + "," + dy + "," + dz);
+            }
         }
         return cells;
     }
@@ -30,7 +32,9 @@ class LampReachTest {
                 for (int dz = -9; dz <= 9; dz++) {
                     boolean expected = cells.contains(dx + "," + dy + "," + dz);
                     assertEquals(expected, LampReach.covers(dx, dy, dz), dx + "," + dy + "," + dz);
-                    if (expected) count++;
+                    if (expected) {
+                        count++;
+                    }
                 }
             }
         }
