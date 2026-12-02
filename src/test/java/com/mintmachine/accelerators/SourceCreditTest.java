@@ -2,6 +2,8 @@ package com.mintmachine.accelerators;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 
+import java.util.Arrays;
+
 import org.junit.jupiter.api.Test;
 
 class SourceCreditTest {
@@ -22,7 +24,7 @@ class SourceCreditTest {
     @Test
     void aFullCropOfOwnGrowthPaysAllSevenStages() {
         double[] grown = new double[6];
-        java.util.Arrays.fill(grown, 200);
+        Arrays.fill(grown, 200);
         assertEquals(7, run(grown, new double[6], 7));
     }
 
@@ -31,8 +33,8 @@ class SourceCreditTest {
         // Own growth 200 a check plus 50 from one Agricarnation: 6 checks = 1,200 own ticks, 300 flower ticks
         double[] grown = new double[6];
         double[] flower = new double[6];
-        java.util.Arrays.fill(grown, 250);
-        java.util.Arrays.fill(flower, 50);
+        Arrays.fill(grown, 250);
+        Arrays.fill(flower, 50);
         assertEquals(7, run(grown, flower, 7)); // the same as without the flower
     }
 
