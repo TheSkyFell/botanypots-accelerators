@@ -18,6 +18,7 @@ import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.tags.ItemTags;
+import net.minecraft.world.level.ChunkPos;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.entity.BlockEntity;
@@ -45,6 +46,8 @@ final class PotBooster {
 
     private static final class Bucket {
         final ServerLevel level;
+        /** Chunks already gathered, so players standing close together don't have them read twice. */
+        final Set<Long> chunks = new HashSet<>();
         final Map<Long, BotanyPotBlockEntity> pots = new LinkedHashMap<>();
         final Map<Long, BlockEntity> flowers = new LinkedHashMap<>();
         final Map<Long, BlockEntity> lamps = new LinkedHashMap<>();
@@ -139,9 +142,13 @@ final class PotBooster {
             for (ServerPlayer player : server.getPlayerList().getPlayers()) {
                 ServerLevel level = player.serverLevel();
                 Bucket bucket = levels.computeIfAbsent(level.dimension(), k -> new Bucket(level));
-                int cx = player.blockPosition().getX() >> 4, cz = player.blockPosition().getZ() >> 4;
+                int cx = player.blockPosition().getX() >> 4;
+                int cz = player.blockPosition().getZ() >> 4;
                 for (int dx = -radius; dx <= radius; dx++) {
                     for (int dz = -radius; dz <= radius; dz++) {
+                        if (!bucket.chunks.add(ChunkPos.asLong(cx + dx, cz + dz))) {
+                            continue;
+                        }
                         LevelChunk chunk = level.getChunkSource().getChunkNow(cx + dx, cz + dz);
                         if (chunk == null) {
                             continue;
@@ -194,8 +201,10 @@ final class PotBooster {
         }
         int count = 0;
         int minY = level.getMinBuildHeight();
+        BlockPos.MutableBlockPos below = pos.mutable();
         for (int k = 1; k <= maxReach && pos.getY() - k >= minY; k++) {
-            Integer r = reach.get(level.getBlockState(pos.below(k)).getBlock());
+            below.setY(pos.getY() - k);
+            Integer r = reach.get(level.getBlockState(below).getBlock());
             if (r != null && k <= r) {
                 count++;
             }
@@ -204,8 +213,7 @@ final class PotBooster {
     }
 
     private static void handlePot(ServerLevel level, BotanyPotBlockEntity pot, List<BlockEntity> flowers,
-            List<BlockEntity> lampList,
-                                  PotKey key, int period) {
+            List<BlockEntity> lampList, PotKey key, int period) {
         BlockPos pos = pot.getBlockPos();
         int required = pot.getRequiredGrowthTicks();
         float growth = pot.growthTime();
