@@ -17,7 +17,9 @@ final class SourceCredit {
 
     /** Ticks of this check's boost that the Agricarnations' share paid for. */
     static double agricarnationTicks(double boostTicks, double flowerShare, double totalBonus) {
-        if (boostTicks <= 0 || flowerShare <= 0 || totalBonus <= 0) return 0;
+        if (boostTicks <= 0 || flowerShare <= 0 || totalBonus <= 0) {
+            return 0;
+        }
         return boostTicks * Math.min(1, flowerShare / totalBonus);
     }
 
@@ -27,7 +29,9 @@ final class SourceCredit {
      * @param unitsPerCrop units a full growth earns (stages for a crop, 1 for a sapling)
      */
     static double[] add(double credit, double eligibleGrowth, double required, int unitsPerCrop) {
-        if (required <= 0) return new double[] {0, credit};
+        if (required <= 0) {
+            return new double[] {0, credit};
+        }
         double c = credit + Math.max(0, eligibleGrowth) * unitsPerCrop / required;
         int units = (int) Math.floor(c + 1e-9);
         return new double[] {units, Math.max(0, c - units)};

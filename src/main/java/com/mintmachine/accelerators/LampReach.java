@@ -25,7 +25,9 @@ final class LampReach {
     static int verticalReach(int horizontalSqr) {
         int left = RANGE_SQR - horizontalSqr;
         int reach = -1;
-        while ((reach + 1) * (reach + 1) < left && reach < RADIUS) reach++;
+        while ((reach + 1) * (reach + 1) < left && reach < RADIUS) {
+            reach++;
+        }
         return reach;
     }
 }

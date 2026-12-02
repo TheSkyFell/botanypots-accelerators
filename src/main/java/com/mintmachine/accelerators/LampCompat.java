@@ -26,7 +26,9 @@ final class LampCompat {
         try {
             Class<?> c = Class.forName(CLASS, false, LampCompat.class.getClassLoader());
             Field f = c.getDeclaredField("charges");
-            if (f.getType() != int.class) return false;
+            if (f.getType() != int.class) {
+                return false;
+            }
             f.setAccessible(true);
             lampClass = c;
             charges = f;
@@ -46,16 +48,24 @@ final class LampCompat {
      */
     static boolean canHelp(BlockEntity be, BlockPos pos, int cost) {
         Level level = be.getLevel();
-        if (level == null || be.isRemoved()) return false;
+        if (level == null || be.isRemoved()) {
+            return false;
+        }
         BlockPos lamp = be.getBlockPos();
-        if (!LampReach.covers(pos.getX() - lamp.getX(), pos.getY() - lamp.getY(), pos.getZ() - lamp.getZ())) return false;
-        if (level.hasNeighborSignal(lamp)) return false;
+        if (!LampReach.covers(pos.getX() - lamp.getX(), pos.getY() - lamp.getY(), pos.getZ() - lamp.getZ())) {
+            return false;
+        }
+        if (level.hasNeighborSignal(lamp)) {
+            return false;
+        }
         int left = chargesOf(be);
         return left > 0 && left >= cost;
     }
 
     static void pay(BlockEntity be, int cost) {
-        if (cost <= 0) return;
+        if (cost <= 0) {
+            return;
+        }
         try {
             charges.setInt(be, chargesOf(be) - cost);
         } catch (IllegalAccessException e) {

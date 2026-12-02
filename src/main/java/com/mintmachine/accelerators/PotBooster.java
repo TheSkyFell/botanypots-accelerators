@@ -18,6 +18,7 @@ import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.tags.ItemTags;
+import net.minecraft.world.level.ChunkPos;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.entity.BlockEntity;
@@ -45,6 +46,8 @@ final class PotBooster {
 
     private static final class Bucket {
         final ServerLevel level;
+        /** Chunks already gathered, so players standing close together don't have them read twice. */
+        final Set<Long> chunks = new HashSet<>();
         final Map<Long, BotanyPotBlockEntity> pots = new LinkedHashMap<>();
         final Map<Long, BlockEntity> flowers = new LinkedHashMap<>();
         final Map<Long, BlockEntity> lamps = new LinkedHashMap<>();
@@ -70,7 +73,9 @@ final class PotBooster {
         int max = 0;
         for (Map.Entry<String, Integer> e : ACCELERATORS.entrySet()) {
             ResourceLocation rl = ResourceLocation.parse(e.getKey());
-            if (!BuiltInRegistries.BLOCK.containsKey(rl)) continue;
+            if (!BuiltInRegistries.BLOCK.containsKey(rl)) {
+                continue;
+            }
             int r = e.getValue() + 2;
             map.put(BuiltInRegistries.BLOCK.get(rl), r);
             max = Math.max(max, r);
@@ -81,7 +86,8 @@ final class PotBooster {
         ars = classExists(ArsCompat.QUEUE_CLASS) && classExists(ArsCompat.LINK_CLASS);
         lamps = LampCompat.init();
         if (!lamps && classExists(LampCompat.CLASS)) {
-            GrowthAccelerators.LOG.warn(LOG_PREFIX + "Thaumaturge's Lamp of Growth has no charge count where this mod expects it "
+            GrowthAccelerators.LOG.warn(LOG_PREFIX
+                    + "Thaumaturge's Lamp of Growth has no charge count where this mod expects it "
                     + "(a Thaumaturge update?), so lamps don't boost pots");
         }
         disabled = false;
@@ -90,10 +96,18 @@ final class PotBooster {
         sourceCredit.clear();
 
         List<String> parts = new ArrayList<>();
-        if (maxReach > 0) parts.add("Growth Accelerators");
-        if (botania) parts.add("Agricarnations");
-        if (lamps) parts.add("Lamps of Growth");
-        if (ars) parts.add("Agronomic Sourcelinks");
+        if (maxReach > 0) {
+            parts.add("Growth Accelerators");
+        }
+        if (botania) {
+            parts.add("Agricarnations");
+        }
+        if (lamps) {
+            parts.add("Lamps of Growth");
+        }
+        if (ars) {
+            parts.add("Agronomic Sourcelinks");
+        }
         GrowthAccelerators.LOG.info(LOG_PREFIX + "Botany Pots work with {}",
                 parts.isEmpty() ? "nothing (no supported mods found)" : String.join(", ", parts));
     }
@@ -113,10 +127,14 @@ final class PotBooster {
     }
 
     static void onServerTick(ServerTickEvent.Post event) {
-        if (disabled) return;
+        if (disabled) {
+            return;
+        }
         MinecraftServer server = event.getServer();
         int period = AcceleratorConfig.PERIOD.get();
-        if (server.getTickCount() % period != 0) return;
+        if (server.getTickCount() % period != 0) {
+            return;
+        }
         try {
             // Gather pots, Agricarnations and Lamps of Growth per level from chunks near players
             Map<ResourceKey<Level>, Bucket> levels = new LinkedHashMap<>();
@@ -124,16 +142,26 @@ final class PotBooster {
             for (ServerPlayer player : server.getPlayerList().getPlayers()) {
                 ServerLevel level = player.serverLevel();
                 Bucket bucket = levels.computeIfAbsent(level.dimension(), k -> new Bucket(level));
-                int cx = player.blockPosition().getX() >> 4, cz = player.blockPosition().getZ() >> 4;
+                int cx = player.blockPosition().getX() >> 4;
+                int cz = player.blockPosition().getZ() >> 4;
                 for (int dx = -radius; dx <= radius; dx++) {
                     for (int dz = -radius; dz <= radius; dz++) {
+                        if (!bucket.chunks.add(ChunkPos.asLong(cx + dx, cz + dz))) {
+                            continue;
+                        }
                         LevelChunk chunk = level.getChunkSource().getChunkNow(cx + dx, cz + dz);
-                        if (chunk == null) continue;
+                        if (chunk == null) {
+                            continue;
+                        }
                         for (BlockEntity be : chunk.getBlockEntities().values()) {
                             long key = be.getBlockPos().asLong();
-                            if (be instanceof BotanyPotBlockEntity pot) bucket.pots.put(key, pot);
-                            else if (botania && BotaniaCompat.isAgricarnation(be)) bucket.flowers.put(key, be);
-                            else if (lamps && LampCompat.isLamp(be)) bucket.lamps.put(key, be);
+                            if (be instanceof BotanyPotBlockEntity pot) {
+                                bucket.pots.put(key, pot);
+                            } else if (botania && BotaniaCompat.isAgricarnation(be)) {
+                                bucket.flowers.put(key, be);
+                            } else if (lamps && LampCompat.isLamp(be)) {
+                                bucket.lamps.put(key, be);
+                            }
                         }
                     }
                 }
@@ -150,7 +178,8 @@ final class PotBooster {
                     } catch (Exception ex) {
                         if (!potErrorLogged) {
                             potErrorLogged = true;
-                            GrowthAccelerators.LOG.error(LOG_PREFIX + "Skipped a pot after an error (logged once): {} {}",
+                            GrowthAccelerators.LOG.error(LOG_PREFIX
+                                    + "Skipped a pot after an error (logged once): {} {}",
                                     key.dimension().location(), BlockPos.of(key.pos()), ex);
                         }
                     }
@@ -161,23 +190,30 @@ final class PotBooster {
             sourceCredit.keySet().retainAll(seen);
         } catch (Exception | LinkageError e) {
             disabled = true;
-            GrowthAccelerators.LOG.error(LOG_PREFIX + "Stopped after an error (it will not repeat until the server restarts)", e);
+            GrowthAccelerators.LOG.error(LOG_PREFIX
+                    + "Stopped after an error (it will not repeat until the server restarts)", e);
         }
     }
 
     private static int acceleratorsBelow(Level level, BlockPos pos) {
-        if (maxReach == 0) return 0;
+        if (maxReach == 0) {
+            return 0;
+        }
         int count = 0;
         int minY = level.getMinBuildHeight();
+        BlockPos.MutableBlockPos below = pos.mutable();
         for (int k = 1; k <= maxReach && pos.getY() - k >= minY; k++) {
-            Integer r = reach.get(level.getBlockState(pos.below(k)).getBlock());
-            if (r != null && k <= r) count++;
+            below.setY(pos.getY() - k);
+            Integer r = reach.get(level.getBlockState(below).getBlock());
+            if (r != null && k <= r) {
+                count++;
+            }
         }
         return count;
     }
 
-    private static void handlePot(ServerLevel level, BotanyPotBlockEntity pot, List<BlockEntity> flowers, List<BlockEntity> lampList,
-                                  PotKey key, int period) {
+    private static void handlePot(ServerLevel level, BotanyPotBlockEntity pot, List<BlockEntity> flowers,
+            List<BlockEntity> lampList, PotKey key, int period) {
         BlockPos pos = pot.getBlockPos();
         int required = pot.getRequiredGrowthTicks();
         float growth = pot.growthTime();
@@ -204,8 +240,12 @@ final class PotBooster {
             if (bonus < maxBonus && !flowers.isEmpty() && flowerBonus > 0) {
                 int need = (int) Math.ceil((maxBonus - bonus) / flowerBonus - 1e-9);
                 for (BlockEntity f : flowers) {
-                    if (paid >= need) break;
-                    if (!BotaniaCompat.canHelp(f, pos, mana)) continue;
+                    if (paid >= need) {
+                        break;
+                    }
+                    if (!BotaniaCompat.canHelp(f, pos, mana)) {
+                        continue;
+                    }
                     BotaniaCompat.pay(f, mana);
                     paid++;
                 }
@@ -220,8 +260,12 @@ final class PotBooster {
             if (bonus < maxBonus && !lampList.isEmpty() && lampBonus > 0) {
                 int need = (int) Math.ceil((maxBonus - bonus) / lampBonus - 1e-9);
                 for (BlockEntity l : lampList) {
-                    if (lit >= need) break;
-                    if (!LampCompat.canHelp(l, pos, lampCost)) continue;
+                    if (lit >= need) {
+                        break;
+                    }
+                    if (!LampCompat.canHelp(l, pos, lampCost)) {
+                        continue;
+                    }
                     LampCompat.pay(l, lampCost);
                     lit++;
                 }
@@ -232,7 +276,8 @@ final class PotBooster {
                 pot.updateGrowthTime(g);
                 flowerTicks = SourceCredit.agricarnationTicks(g - growth, flowerShare, bonus);
                 if (debug) {
-                    GrowthAccelerators.LOG.info(LOG_PREFIX + "{}: {} accelerator(s), {} agricarnation(s), {} lamp(s), growth {} -> {} of {}",
+                    GrowthAccelerators.LOG.info(LOG_PREFIX
+                            + "{}: {} accelerator(s), {} agricarnation(s), {} lamp(s), growth {} -> {} of {}",
                             pos, accel, paid, lit, Math.round(growth), Math.round(g), required);
                 }
             }
@@ -249,9 +294,12 @@ final class PotBooster {
             int units = (int) r[0];
             sourceCredit.put(key, r[1]);
             int amount = sapling ? AcceleratorConfig.SOURCE_PER_TREE.get() : AcceleratorConfig.SOURCE_PER_STAGE.get();
-            for (int i = 0; i < units; i++) ArsCompat.addSource(level, amount, pos);
+            for (int i = 0; i < units; i++) {
+                ArsCompat.addSource(level, amount, pos);
+            }
             if (debug && (units > 0 || flowerTicks > 0)) {
-                GrowthAccelerators.LOG.info(LOG_PREFIX + "{}: grew {} ticks ({} paid by Agricarnations) -> {} {} Source event(s)",
+                GrowthAccelerators.LOG.info(LOG_PREFIX
+                        + "{}: grew {} ticks ({} paid by Agricarnations) -> {} {} Source event(s)",
                         pos, Math.round(grown), Math.round(flowerTicks), units, sapling ? "tree" : "stage");
             }
         }
