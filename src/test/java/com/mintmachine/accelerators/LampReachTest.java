@@ -14,7 +14,8 @@ class LampReachTest {
     private static Set<String> lampCells() {
         Set<String> cells = new HashSet<>();
         for (int column = 0; column < 13 * 13; column++) {
-            int dx = column / 13 - 6, dz = column % 13 - 6;
+            int dx = column / 13 - 6;
+            int dz = column % 13 - 6;
             int reach = LampReach.verticalReach(dx * dx + dz * dz);
             for (int dy = reach; dy >= -reach; dy--) {
                 cells.add(dx + "," + dy + "," + dz);
